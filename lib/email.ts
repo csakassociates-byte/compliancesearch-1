@@ -166,6 +166,112 @@ function joinNotificationHtml(p: { toName: string; invitedByName: string; teamNa
     </div>`);
 }
 
+// ── Credit payment request (admin notification) ───────────────────────────────
+
+export async function sendUtrSubmittedEmail(params: {
+  userName: string;
+  userEmail: string;
+  utrNumber: string;
+  amount: number;
+  credits: number;
+}) {
+  await resend.emails.send({
+    from: FROM,
+    to: ["csakassociates@gmail.com", "bkgupta5011@gmail.com"],
+    subject: `💰 New Payment Request — ₹${params.amount} from ${params.userName || params.userEmail}`,
+    html: shell(`
+      <div style="padding:32px 40px;">
+        <h2 style="color:#1e293b;font-size:19px;margin:0 0 10px;">New Payment Request 💰</h2>
+        <p style="color:#475569;font-size:15px;line-height:1.6;margin:0 0 22px;">
+          A user has submitted a UPI payment and is awaiting credit approval.
+        </p>
+        <div style="background:#f8fafc;border:2px solid #e2e8f0;border-radius:12px;padding:22px;margin:0 0 24px;">
+          <table style="width:100%;border-collapse:collapse;font-size:14px;">
+            <tr><td style="padding:7px 0;color:#64748b;width:40%;">User Name</td><td style="padding:7px 0;font-weight:600;color:#1e293b;">${params.userName || "—"}</td></tr>
+            <tr><td style="padding:7px 0;color:#64748b;">Email</td><td style="padding:7px 0;color:#1e293b;">${params.userEmail}</td></tr>
+            <tr><td style="padding:7px 0;color:#64748b;">UTR Number</td><td style="padding:7px 0;font-family:'Courier New',monospace;font-size:16px;font-weight:700;color:#1e293b;">${params.utrNumber}</td></tr>
+            <tr><td style="padding:7px 0;color:#64748b;">Amount Paid</td><td style="padding:7px 0;font-weight:700;color:#059669;font-size:16px;">₹${params.amount}</td></tr>
+            <tr><td style="padding:7px 0;color:#64748b;">Credits to Add</td><td style="padding:7px 0;font-weight:700;color:#7c3aed;">${params.credits} credits</td></tr>
+          </table>
+        </div>
+        <a href="https://compliancesearch.in/admin/organisations" style="display:block;background:linear-gradient(135deg,#059669,#047857);color:#fff;text-align:center;padding:14px;border-radius:12px;font-weight:700;font-size:15px;text-decoration:none;margin-bottom:16px;">
+          Open Admin Panel →
+        </a>
+        <p style="color:#94a3b8;font-size:12px;text-align:center;margin:0;">Verify the UTR on your UPI app / bank statement before approving.</p>
+      </div>`),
+  });
+}
+
+// ── Credit approved / rejected (user notification) ────────────────────────────
+
+export async function sendCreditApprovedEmail(params: {
+  to: string;
+  toName: string;
+  credits: number;
+  amount: number;
+  utrNumber: string;
+  newBalance: number;
+}) {
+  await resend.emails.send({
+    from: FROM,
+    to: params.to,
+    subject: `✅ Payment Verified — ${params.credits} Credits Added to Your Account`,
+    html: shell(`
+      <div style="padding:32px 40px;">
+        <h2 style="color:#1e293b;font-size:19px;margin:0 0 10px;">Payment Verified ✅</h2>
+        <p style="color:#475569;font-size:15px;line-height:1.6;margin:0 0 22px;">
+          Hi <strong>${params.toName || "there"}</strong>, your payment of <strong>₹${params.amount}</strong> has been verified
+          and <strong>${params.credits} credits</strong> have been added to your account.
+        </p>
+        <div style="background:#f0fdf4;border:2px solid #bbf7d0;border-radius:12px;padding:22px;margin:0 0 24px;text-align:center;">
+          <p style="color:#64748b;font-size:12px;font-weight:600;margin:0 0 8px;text-transform:uppercase;letter-spacing:0.5px;">Credits Added</p>
+          <span style="color:#059669;font-size:40px;font-weight:700;">+${params.credits}</span>
+          <p style="color:#64748b;font-size:13px;margin:8px 0 0;">Current Balance: <strong style="color:#1e293b;">${params.newBalance} credits</strong></p>
+        </div>
+        <div style="background:#f8fafc;border-radius:10px;padding:14px 18px;margin:0 0 24px;">
+          <p style="color:#64748b;font-size:13px;margin:0;">UTR: <span style="font-family:'Courier New',monospace;font-weight:600;color:#1e293b;">${params.utrNumber}</span></p>
+        </div>
+        <a href="${APP_URL}/dashboard" style="display:block;background:linear-gradient(135deg,#1e40af,#1d4ed8);color:#fff;text-align:center;padding:14px;border-radius:12px;font-weight:700;font-size:15px;text-decoration:none;">
+          Go to Dashboard →
+        </a>
+      </div>`),
+  });
+}
+
+export async function sendCreditRejectedEmail(params: {
+  to: string;
+  toName: string;
+  amount: number;
+  utrNumber: string;
+  adminNote?: string | null;
+}) {
+  await resend.emails.send({
+    from: FROM,
+    to: params.to,
+    subject: `❌ Payment Could Not Be Verified — ₹${params.amount}`,
+    html: shell(`
+      <div style="padding:32px 40px;">
+        <h2 style="color:#1e293b;font-size:19px;margin:0 0 10px;">Payment Not Verified ❌</h2>
+        <p style="color:#475569;font-size:15px;line-height:1.6;margin:0 0 22px;">
+          Hi <strong>${params.toName || "there"}</strong>, unfortunately we could not verify your payment of
+          <strong>₹${params.amount}</strong> (UTR: <span style="font-family:'Courier New',monospace;">${params.utrNumber}</span>).
+        </p>
+        ${params.adminNote ? `
+        <div style="background:#fef2f2;border:2px solid #fecaca;border-radius:10px;padding:14px 18px;margin:0 0 24px;">
+          <p style="color:#dc2626;font-size:13px;font-weight:600;margin:0 0 4px;">Reason:</p>
+          <p style="color:#7f1d1d;font-size:14px;margin:0;">${params.adminNote}</p>
+        </div>` : ""}
+        <p style="color:#475569;font-size:14px;line-height:1.6;margin:0 0 24px;">
+          Please contact us at <a href="mailto:csakassociates@gmail.com" style="color:#1e40af;">csakassociates@gmail.com</a>
+          with your payment screenshot for further assistance.
+        </p>
+        <a href="${APP_URL}/dashboard" style="display:block;background:linear-gradient(135deg,#1e40af,#1d4ed8);color:#fff;text-align:center;padding:14px;border-radius:12px;font-weight:700;font-size:15px;text-decoration:none;">
+          Go to Dashboard →
+        </a>
+      </div>`),
+  });
+}
+
 function forgotPasswordHtml(p: { toName: string; tempPassword: string }) {
   return shell(`
     <div style="padding:32px 40px;">

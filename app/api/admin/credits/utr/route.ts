@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { addCredits } from "@/lib/credits";
+import { sendCreditApprovedEmail, sendCreditRejectedEmail } from "@/lib/email";
 
 function isAdmin(session: any) {
   return !!session;
@@ -46,13 +47,39 @@ export async function PATCH(req: NextRequest) {
     data: { status: action === "approve" ? "approved" : "rejected", adminNote: adminNote || null, updatedAt: new Date() },
   });
 
+  // Fetch user info for email
+  const user = await prisma.csi_users.findUnique({
+    where: { id: utr.csi_credit_accounts.userId },
+    select: { name: true, email: true },
+  });
+
   if (action === "approve") {
-    await addCredits(
+    const newBalance = await addCredits(
       utr.csi_credit_accounts.userId,
       utr.credits,
       `Payment verified — ₹${utr.amount} (UTR: ${utr.utrNumber})`,
       utr.id
     );
+    if (user?.email) {
+      sendCreditApprovedEmail({
+        to: user.email,
+        toName: user.name || "",
+        credits: utr.credits,
+        amount: utr.amount,
+        utrNumber: utr.utrNumber,
+        newBalance,
+      }).catch(e => console.error("[Credit approved email]", e));
+    }
+  } else {
+    if (user?.email) {
+      sendCreditRejectedEmail({
+        to: user.email,
+        toName: user.name || "",
+        amount: utr.amount,
+        utrNumber: utr.utrNumber,
+        adminNote: adminNote || null,
+      }).catch(e => console.error("[Credit rejected email]", e));
+    }
   }
 
   return NextResponse.json({ success: true });
