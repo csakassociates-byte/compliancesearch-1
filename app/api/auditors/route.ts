@@ -5,42 +5,48 @@ import { prisma } from "@/lib/prisma";
 import { getTeamMemberIds } from "@/lib/team";
 import crypto from "crypto";
 
+let _colsReady: Promise<void> | null = null;
+
 async function ensureTable() {
-  await prisma.$executeRawUnsafe(`
-    CREATE TABLE IF NOT EXISTS csi_auditors (
-      id             TEXT PRIMARY KEY,
-      "userId"       TEXT NOT NULL,
-      "firmName"     TEXT NOT NULL,
-      frn            TEXT NOT NULL DEFAULT '',
-      "partnerName"  TEXT NOT NULL DEFAULT '',
-      "membershipNo" TEXT NOT NULL DEFAULT '',
-      place          TEXT,
-      "createdAt"    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      "updatedAt"    TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )
-  `);
-  await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS idx_csi_auditors_userId ON csi_auditors("userId")`);
-  // Signature / seal (original)
-  await prisma.$executeRawUnsafe(`ALTER TABLE csi_auditors ADD COLUMN IF NOT EXISTS "signatureBase64" TEXT`);
-  await prisma.$executeRawUnsafe(`ALTER TABLE csi_auditors ADD COLUMN IF NOT EXISTS "sealBase64" TEXT`);
-  // Company linkage
-  await prisma.$executeRawUnsafe(`ALTER TABLE csi_auditors ADD COLUMN IF NOT EXISTS cin TEXT`);
-  await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS idx_csi_auditors_cin ON csi_auditors(cin)`);
-  // Auditor detail fields
-  await prisma.$executeRawUnsafe(`ALTER TABLE csi_auditors ADD COLUMN IF NOT EXISTS "auditorType" TEXT DEFAULT 'firm'`);
-  await prisma.$executeRawUnsafe(`ALTER TABLE csi_auditors ADD COLUMN IF NOT EXISTS "auditorAddress" TEXT`);
-  await prisma.$executeRawUnsafe(`ALTER TABLE csi_auditors ADD COLUMN IF NOT EXISTS "auditorCity" TEXT`);
-  await prisma.$executeRawUnsafe(`ALTER TABLE csi_auditors ADD COLUMN IF NOT EXISTS "auditorEmail" TEXT`);
-  await prisma.$executeRawUnsafe(`ALTER TABLE csi_auditors ADD COLUMN IF NOT EXISTS "auditorMobile" TEXT`);
-  // Appointment detail fields
-  await prisma.$executeRawUnsafe(`ALTER TABLE csi_auditors ADD COLUMN IF NOT EXISTS "appointmentType" TEXT`);
-  await prisma.$executeRawUnsafe(`ALTER TABLE csi_auditors ADD COLUMN IF NOT EXISTS "agmFrom" TEXT`);
-  await prisma.$executeRawUnsafe(`ALTER TABLE csi_auditors ADD COLUMN IF NOT EXISTS "agmTo" TEXT`);
-  await prisma.$executeRawUnsafe(`ALTER TABLE csi_auditors ADD COLUMN IF NOT EXISTS "fyRange" TEXT`);
-  await prisma.$executeRawUnsafe(`ALTER TABLE csi_auditors ADD COLUMN IF NOT EXISTS remuneration TEXT`);
-  await prisma.$executeRawUnsafe(`ALTER TABLE csi_auditors ADD COLUMN IF NOT EXISTS "isActive" BOOLEAN DEFAULT true`);
-  // Individual CA fields
-  await prisma.$executeRawUnsafe(`ALTER TABLE csi_auditors ADD COLUMN IF NOT EXISTS "partnerDesignation" TEXT`);
+  if (_colsReady) return _colsReady;
+  _colsReady = (async () => {
+    await prisma.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS csi_auditors (
+        id             TEXT PRIMARY KEY,
+        "userId"       TEXT NOT NULL,
+        "firmName"     TEXT NOT NULL,
+        frn            TEXT NOT NULL DEFAULT '',
+        "partnerName"  TEXT NOT NULL DEFAULT '',
+        "membershipNo" TEXT NOT NULL DEFAULT '',
+        place          TEXT,
+        "createdAt"    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        "updatedAt"    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS idx_csi_auditors_userId ON csi_auditors("userId")`);
+    // Signature / seal (original)
+    await prisma.$executeRawUnsafe(`ALTER TABLE csi_auditors ADD COLUMN IF NOT EXISTS "signatureBase64" TEXT`);
+    await prisma.$executeRawUnsafe(`ALTER TABLE csi_auditors ADD COLUMN IF NOT EXISTS "sealBase64" TEXT`);
+    // Company linkage
+    await prisma.$executeRawUnsafe(`ALTER TABLE csi_auditors ADD COLUMN IF NOT EXISTS cin TEXT`);
+    await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS idx_csi_auditors_cin ON csi_auditors(cin)`);
+    // Auditor detail fields
+    await prisma.$executeRawUnsafe(`ALTER TABLE csi_auditors ADD COLUMN IF NOT EXISTS "auditorType" TEXT DEFAULT 'firm'`);
+    await prisma.$executeRawUnsafe(`ALTER TABLE csi_auditors ADD COLUMN IF NOT EXISTS "auditorAddress" TEXT`);
+    await prisma.$executeRawUnsafe(`ALTER TABLE csi_auditors ADD COLUMN IF NOT EXISTS "auditorCity" TEXT`);
+    await prisma.$executeRawUnsafe(`ALTER TABLE csi_auditors ADD COLUMN IF NOT EXISTS "auditorEmail" TEXT`);
+    await prisma.$executeRawUnsafe(`ALTER TABLE csi_auditors ADD COLUMN IF NOT EXISTS "auditorMobile" TEXT`);
+    // Appointment detail fields
+    await prisma.$executeRawUnsafe(`ALTER TABLE csi_auditors ADD COLUMN IF NOT EXISTS "appointmentType" TEXT`);
+    await prisma.$executeRawUnsafe(`ALTER TABLE csi_auditors ADD COLUMN IF NOT EXISTS "agmFrom" TEXT`);
+    await prisma.$executeRawUnsafe(`ALTER TABLE csi_auditors ADD COLUMN IF NOT EXISTS "agmTo" TEXT`);
+    await prisma.$executeRawUnsafe(`ALTER TABLE csi_auditors ADD COLUMN IF NOT EXISTS "fyRange" TEXT`);
+    await prisma.$executeRawUnsafe(`ALTER TABLE csi_auditors ADD COLUMN IF NOT EXISTS remuneration TEXT`);
+    await prisma.$executeRawUnsafe(`ALTER TABLE csi_auditors ADD COLUMN IF NOT EXISTS "isActive" BOOLEAN DEFAULT true`);
+    // Individual CA fields
+    await prisma.$executeRawUnsafe(`ALTER TABLE csi_auditors ADD COLUMN IF NOT EXISTS "partnerDesignation" TEXT`);
+  })();
+  return _colsReady;
 }
 
 // GET — list saved auditors; ?cin=xxx filters to one company

@@ -3,29 +3,35 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
+let _colsReady: Promise<void> | null = null;
+
 async function ensureTable() {
-  await prisma.$executeRawUnsafe(`
-    CREATE TABLE IF NOT EXISTS csi_client_notes (
-      id            TEXT PRIMARY KEY DEFAULT gen_random_uuid()::TEXT,
-      "userId"      TEXT NOT NULL,
-      "companyId"   TEXT,
-      cin           TEXT,
-      "companyName" TEXT,
-      type          TEXT NOT NULL DEFAULT 'note',
-      content       TEXT NOT NULL,
-      metadata      JSONB,
-      "createdAt"   TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )
-  `);
-  await prisma.$executeRawUnsafe(
-    `CREATE INDEX IF NOT EXISTS idx_csi_cn_companyid ON csi_client_notes("companyId")`
-  );
-  await prisma.$executeRawUnsafe(
-    `CREATE INDEX IF NOT EXISTS idx_csi_cn_cin ON csi_client_notes(cin)`
-  );
-  await prisma.$executeRawUnsafe(
-    `CREATE INDEX IF NOT EXISTS idx_csi_cn_userid ON csi_client_notes("userId")`
-  );
+  if (_colsReady) return _colsReady;
+  _colsReady = (async () => {
+    await prisma.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS csi_client_notes (
+        id            TEXT PRIMARY KEY DEFAULT gen_random_uuid()::TEXT,
+        "userId"      TEXT NOT NULL,
+        "companyId"   TEXT,
+        cin           TEXT,
+        "companyName" TEXT,
+        type          TEXT NOT NULL DEFAULT 'note',
+        content       TEXT NOT NULL,
+        metadata      JSONB,
+        "createdAt"   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    await prisma.$executeRawUnsafe(
+      `CREATE INDEX IF NOT EXISTS idx_csi_cn_companyid ON csi_client_notes("companyId")`
+    );
+    await prisma.$executeRawUnsafe(
+      `CREATE INDEX IF NOT EXISTS idx_csi_cn_cin ON csi_client_notes(cin)`
+    );
+    await prisma.$executeRawUnsafe(
+      `CREATE INDEX IF NOT EXISTS idx_csi_cn_userid ON csi_client_notes("userId")`
+    );
+  })();
+  return _colsReady;
 }
 
 export async function GET(req: NextRequest) {

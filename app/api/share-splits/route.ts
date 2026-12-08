@@ -4,36 +4,42 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import crypto from "crypto";
 
+let _colsReady: Promise<void> | null = null;
+
 /* ── Auto-migrate ─────────────────────────────────────────────── */
 async function ensureTables() {
-  // Add cert lifecycle columns to csi_shareholders
-  await prisma.$executeRawUnsafe(`
-    ALTER TABLE csi_shareholders
-      ADD COLUMN IF NOT EXISTS "certStatus"      TEXT DEFAULT 'active',
-      ADD COLUMN IF NOT EXISTS "cancelledReason" TEXT,
-      ADD COLUMN IF NOT EXISTS "cancelledAt"     TIMESTAMPTZ,
-      ADD COLUMN IF NOT EXISTS "splitFromId"     TEXT,
-      ADD COLUMN IF NOT EXISTS "splitEventId"    TEXT
-  `).catch(() => {});
+  if (_colsReady) return _colsReady;
+  _colsReady = (async () => {
+    // Add cert lifecycle columns to csi_shareholders
+    await prisma.$executeRawUnsafe(`
+      ALTER TABLE csi_shareholders
+        ADD COLUMN IF NOT EXISTS "certStatus"      TEXT DEFAULT 'active',
+        ADD COLUMN IF NOT EXISTS "cancelledReason" TEXT,
+        ADD COLUMN IF NOT EXISTS "cancelledAt"     TIMESTAMPTZ,
+        ADD COLUMN IF NOT EXISTS "splitFromId"     TEXT,
+        ADD COLUMN IF NOT EXISTS "splitEventId"    TEXT
+    `).catch(() => {});
 
-  // csi_share_splits — log of all splitting events
-  await prisma.$executeRawUnsafe(`
-    CREATE TABLE IF NOT EXISTS csi_share_splits (
-      id               TEXT PRIMARY KEY,
-      "userId"         TEXT NOT NULL,
-      "companyId"      TEXT NOT NULL,
-      "originalShId"   TEXT NOT NULL,
-      "originalCertNo" TEXT,
-      "originalFolio"  TEXT,
-      "originalDNFrom" INT,
-      "originalDNTo"   INT,
-      "originalShares" INT,
-      "splitDate"      TEXT,
-      "splitParts"     JSONB,
-      "remarks"        TEXT,
-      "createdAt"      TIMESTAMPTZ DEFAULT NOW()
-    )
-  `).catch(() => {});
+    // csi_share_splits — log of all splitting events
+    await prisma.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS csi_share_splits (
+        id               TEXT PRIMARY KEY,
+        "userId"         TEXT NOT NULL,
+        "companyId"      TEXT NOT NULL,
+        "originalShId"   TEXT NOT NULL,
+        "originalCertNo" TEXT,
+        "originalFolio"  TEXT,
+        "originalDNFrom" INT,
+        "originalDNTo"   INT,
+        "originalShares" INT,
+        "splitDate"      TEXT,
+        "splitParts"     JSONB,
+        "remarks"        TEXT,
+        "createdAt"      TIMESTAMPTZ DEFAULT NOW()
+      )
+    `).catch(() => {});
+  })();
+  return _colsReady;
 }
 
 /* ═══════════════════════════════════════════════════════════════

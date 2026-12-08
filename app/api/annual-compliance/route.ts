@@ -4,41 +4,51 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getTeamMemberIds } from "@/lib/team";
 
+let _colsReady: Promise<void> | null = null;
+
 async function ensureTable() {
-  await prisma.$executeRawUnsafe(`
-    CREATE TABLE IF NOT EXISTS csi_annual_compliance (
-      id                  TEXT PRIMARY KEY DEFAULT gen_random_uuid()::TEXT,
-      "userId"            TEXT NOT NULL,
-      "companyId"         TEXT,
-      cin                 TEXT,
-      "companyName"       TEXT,
-      "financialYear"     TEXT NOT NULL,
-      "docStatus"         TEXT NOT NULL DEFAULT 'awaited',
-      "docStatusRemarks"  TEXT,
-      "workStatus"        TEXT NOT NULL DEFAULT 'confirming',
-      "workStatusRemarks" TEXT,
-      "inc20aStatus"      TEXT NOT NULL DEFAULT 'pending',
-      "balanceSheetReady" BOOLEAN NOT NULL DEFAULT false,
-      "udinStatutory"     TEXT,
-      "udinTaxAudit"      TEXT,
-      "aoc4Srn"           TEXT,
-      "mgt7Srn"           TEXT,
-      "adt1Srn"           TEXT,
-      "adt1FromFy"        TEXT,
-      "adt1ToFy"          TEXT,
-      "dpt3Applicable"    BOOLEAN NOT NULL DEFAULT false,
-      "dpt3Srn"           TEXT,
-      remarks             TEXT,
-      "createdAt"         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      "updatedAt"         TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )
-  `);
-  await prisma.$executeRawUnsafe(
-    `CREATE INDEX IF NOT EXISTS idx_csi_ac_userId ON csi_annual_compliance("userId")`
-  );
-  await prisma.$executeRawUnsafe(
-    `CREATE INDEX IF NOT EXISTS idx_csi_ac_fy ON csi_annual_compliance("financialYear")`
-  );
+  if (_colsReady) return _colsReady;
+  _colsReady = (async () => {
+    await prisma.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS csi_annual_compliance (
+        id                  TEXT PRIMARY KEY DEFAULT gen_random_uuid()::TEXT,
+        "userId"            TEXT NOT NULL,
+        "companyId"         TEXT,
+        cin                 TEXT,
+        "companyName"       TEXT,
+        "financialYear"     TEXT NOT NULL,
+        "docStatus"         TEXT NOT NULL DEFAULT 'awaited',
+        "docStatusRemarks"  TEXT,
+        "workStatus"        TEXT NOT NULL DEFAULT 'confirming',
+        "workStatusRemarks" TEXT,
+        "inc20aStatus"      TEXT NOT NULL DEFAULT 'pending',
+        "balanceSheetReady" BOOLEAN NOT NULL DEFAULT false,
+        "udinStatutory"     TEXT,
+        "udinTaxAudit"      TEXT,
+        "aoc4Srn"           TEXT,
+        "mgt7Srn"           TEXT,
+        "adt1Srn"           TEXT,
+        "adt1FromFy"        TEXT,
+        "adt1ToFy"          TEXT,
+        "dpt3Applicable"    BOOLEAN NOT NULL DEFAULT false,
+        "dpt3Srn"           TEXT,
+        remarks             TEXT,
+        "createdAt"         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        "updatedAt"         TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    await prisma.$executeRawUnsafe(
+      `CREATE INDEX IF NOT EXISTS idx_csi_ac_userId ON csi_annual_compliance("userId")`
+    );
+    await prisma.$executeRawUnsafe(
+      `CREATE INDEX IF NOT EXISTS idx_csi_ac_fy ON csi_annual_compliance("financialYear")`
+    );
+    await prisma.$executeRawUnsafe(`ALTER TABLE csi_annual_compliance ADD COLUMN IF NOT EXISTS "docStatus" TEXT NOT NULL DEFAULT 'awaited'`);
+    await prisma.$executeRawUnsafe(`ALTER TABLE csi_annual_compliance ADD COLUMN IF NOT EXISTS "docStatusRemarks" TEXT`);
+    await prisma.$executeRawUnsafe(`ALTER TABLE csi_annual_compliance ADD COLUMN IF NOT EXISTS "itrStatus" TEXT NOT NULL DEFAULT 'pending'`);
+    await prisma.$executeRawUnsafe(`ALTER TABLE csi_annual_compliance ADD COLUMN IF NOT EXISTS "itrAckNo" TEXT`);
+  })();
+  return _colsReady;
 }
 
 export async function GET(req: NextRequest) {
@@ -88,13 +98,6 @@ export async function GET(req: NextRequest) {
       if (!incDate || isNaN(incDate.getTime())) return true; // unknown → include
       return incDate <= fyEndDate;
     });
-
-    // Compliance records for this FY
-    // Ensure new columns exist (for existing DBs)
-    await prisma.$executeRawUnsafe(`ALTER TABLE csi_annual_compliance ADD COLUMN IF NOT EXISTS "docStatus" TEXT NOT NULL DEFAULT 'awaited'`);
-    await prisma.$executeRawUnsafe(`ALTER TABLE csi_annual_compliance ADD COLUMN IF NOT EXISTS "docStatusRemarks" TEXT`);
-    await prisma.$executeRawUnsafe(`ALTER TABLE csi_annual_compliance ADD COLUMN IF NOT EXISTS "itrStatus" TEXT NOT NULL DEFAULT 'pending'`);
-    await prisma.$executeRawUnsafe(`ALTER TABLE csi_annual_compliance ADD COLUMN IF NOT EXISTS "itrAckNo" TEXT`);
 
     // Auto-fix: update any existing compliance records where inc20aStatus is still 'pending'
     // but the company was incorporated before 2 Nov 2018 (INC-20A not applicable for them)

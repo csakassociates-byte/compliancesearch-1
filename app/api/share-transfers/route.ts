@@ -4,85 +4,91 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import crypto from "crypto";
 
+let _colsReady: Promise<void> | null = null;
+
 /* ── Auto-migrate tables ───────────────────────────────────────── */
 async function ensureTables() {
-  await prisma.$executeRawUnsafe(`
-    CREATE TABLE IF NOT EXISTS csi_share_transfers (
-      id                       TEXT PRIMARY KEY,
-      "userId"                 TEXT NOT NULL,
-      "companyId"              TEXT NOT NULL,
+  if (_colsReady) return _colsReady;
+  _colsReady = (async () => {
+    await prisma.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS csi_share_transfers (
+        id                       TEXT PRIMARY KEY,
+        "userId"                 TEXT NOT NULL,
+        "companyId"              TEXT NOT NULL,
 
-      "transferorPersonId"     TEXT,
-      "transferorName"         TEXT NOT NULL DEFAULT '',
-      "transferorFolio"        TEXT,
-      "transferorCertNo"       TEXT,
-      "transferorShareholderId" TEXT,
+        "transferorPersonId"     TEXT,
+        "transferorName"         TEXT NOT NULL DEFAULT '',
+        "transferorFolio"        TEXT,
+        "transferorCertNo"       TEXT,
+        "transferorShareholderId" TEXT,
 
-      "transfereePersonId"     TEXT,
-      "transfereeName"         TEXT NOT NULL DEFAULT '',
-      "transfereeFather"       TEXT,
-      "transfereeAddress"      TEXT,
-      "transfereePan"          TEXT,
-      "transfereeOccupation"   TEXT,
-      "transfereeFolio"        TEXT,
-      "transfereeCertNo"       TEXT,
-      "transfereeShareholderId" TEXT,
+        "transfereePersonId"     TEXT,
+        "transfereeName"         TEXT NOT NULL DEFAULT '',
+        "transfereeFather"       TEXT,
+        "transfereeAddress"      TEXT,
+        "transfereePan"          TEXT,
+        "transfereeOccupation"   TEXT,
+        "transfereeFolio"        TEXT,
+        "transfereeCertNo"       TEXT,
+        "transfereeShareholderId" TEXT,
 
-      "numberOfShares"         INT,
-      "shareType"              TEXT DEFAULT 'Equity',
-      "distinctiveFrom"        INT,
-      "distinctiveTo"          INT,
-      "transferDate"           TEXT,
-      "considerationPerShare"  TEXT,
-      "totalConsideration"     TEXT,
-      "stampDuty"              TEXT,
-      "issuePlace"             TEXT,
+        "numberOfShares"         INT,
+        "shareType"              TEXT DEFAULT 'Equity',
+        "distinctiveFrom"        INT,
+        "distinctiveTo"          INT,
+        "transferDate"           TEXT,
+        "considerationPerShare"  TEXT,
+        "totalConsideration"     TEXT,
+        "stampDuty"              TEXT,
+        "issuePlace"             TEXT,
 
-      "witness1Name"           TEXT,
-      "witness1Address"        TEXT,
-      "witness2Name"           TEXT,
-      "witness2Address"        TEXT,
+        "witness1Name"           TEXT,
+        "witness1Address"        TEXT,
+        "witness2Name"           TEXT,
+        "witness2Address"        TEXT,
 
-      "nominalValue"           TEXT,
-      "paidUpValue"            TEXT,
-      "signingDirectorsJson"   TEXT,
+        "nominalValue"           TEXT,
+        "paidUpValue"            TEXT,
+        "signingDirectorsJson"   TEXT,
 
-      "status"                 TEXT DEFAULT 'approved',
-      "remarks"                TEXT,
+        "status"                 TEXT DEFAULT 'approved',
+        "remarks"                TEXT,
 
-      "createdAt"              TIMESTAMPTZ DEFAULT NOW(),
-      "updatedAt"              TIMESTAMPTZ DEFAULT NOW()
-    )
-  `).catch(() => {});
+        "createdAt"              TIMESTAMPTZ DEFAULT NOW(),
+        "updatedAt"              TIMESTAMPTZ DEFAULT NOW()
+      )
+    `).catch(() => {});
 
-  // Add witness + cert lifecycle columns if missing
-  await prisma.$executeRawUnsafe(`
-    ALTER TABLE csi_share_transfers
-      ADD COLUMN IF NOT EXISTS "witness1Name"      TEXT,
-      ADD COLUMN IF NOT EXISTS "witness1Address"   TEXT,
-      ADD COLUMN IF NOT EXISTS "witness2Name"      TEXT,
-      ADD COLUMN IF NOT EXISTS "witness2Address"   TEXT,
-      ADD COLUMN IF NOT EXISTS "transfereeFather"  TEXT,
-      ADD COLUMN IF NOT EXISTS "transfereeAddress" TEXT,
-      ADD COLUMN IF NOT EXISTS "transfereePan"     TEXT,
-      ADD COLUMN IF NOT EXISTS "transfereeRelation"  TEXT,
-      ADD COLUMN IF NOT EXISTS "transferorRelation"   TEXT,
-      ADD COLUMN IF NOT EXISTS "transferorFatherName" TEXT,
-      ADD COLUMN IF NOT EXISTS "transferorAddress"    TEXT,
-      ADD COLUMN IF NOT EXISTS "transfereeOccupation" TEXT
-  `).catch(() => {});
+    // Add witness + cert lifecycle columns if missing
+    await prisma.$executeRawUnsafe(`
+      ALTER TABLE csi_share_transfers
+        ADD COLUMN IF NOT EXISTS "witness1Name"      TEXT,
+        ADD COLUMN IF NOT EXISTS "witness1Address"   TEXT,
+        ADD COLUMN IF NOT EXISTS "witness2Name"      TEXT,
+        ADD COLUMN IF NOT EXISTS "witness2Address"   TEXT,
+        ADD COLUMN IF NOT EXISTS "transfereeFather"  TEXT,
+        ADD COLUMN IF NOT EXISTS "transfereeAddress" TEXT,
+        ADD COLUMN IF NOT EXISTS "transfereePan"     TEXT,
+        ADD COLUMN IF NOT EXISTS "transfereeRelation"  TEXT,
+        ADD COLUMN IF NOT EXISTS "transferorRelation"   TEXT,
+        ADD COLUMN IF NOT EXISTS "transferorFatherName" TEXT,
+        ADD COLUMN IF NOT EXISTS "transferorAddress"    TEXT,
+        ADD COLUMN IF NOT EXISTS "transfereeOccupation" TEXT
+    `).catch(() => {});
 
-  await prisma.$executeRawUnsafe(`
-    ALTER TABLE csi_shareholders
-      ADD COLUMN IF NOT EXISTS "transferStatus"    TEXT,
-      ADD COLUMN IF NOT EXISTS "transferredShares" INT,
-      ADD COLUMN IF NOT EXISTS "sourceTransferId"  TEXT,
-      ADD COLUMN IF NOT EXISTS "certStatus"        TEXT DEFAULT 'active',
-      ADD COLUMN IF NOT EXISTS "cancelledReason"   TEXT,
-      ADD COLUMN IF NOT EXISTS "cancelledAt"       TIMESTAMPTZ,
-      ADD COLUMN IF NOT EXISTS "splitFromId"       TEXT,
-      ADD COLUMN IF NOT EXISTS "splitEventId"      TEXT
-  `).catch(() => {});
+    await prisma.$executeRawUnsafe(`
+      ALTER TABLE csi_shareholders
+        ADD COLUMN IF NOT EXISTS "transferStatus"    TEXT,
+        ADD COLUMN IF NOT EXISTS "transferredShares" INT,
+        ADD COLUMN IF NOT EXISTS "sourceTransferId"  TEXT,
+        ADD COLUMN IF NOT EXISTS "certStatus"        TEXT DEFAULT 'active',
+        ADD COLUMN IF NOT EXISTS "cancelledReason"   TEXT,
+        ADD COLUMN IF NOT EXISTS "cancelledAt"       TIMESTAMPTZ,
+        ADD COLUMN IF NOT EXISTS "splitFromId"       TEXT,
+        ADD COLUMN IF NOT EXISTS "splitEventId"      TEXT
+    `).catch(() => {});
+  })();
+  return _colsReady;
 }
 
 /* ═══════════════════════════════════════════════════════════════

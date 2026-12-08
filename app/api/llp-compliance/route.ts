@@ -12,31 +12,37 @@ const FY_END_MONTHS: Record<string, { form8: string; form11: string }> = {
   "2022-23": { form8: "30 Oct 2023", form11: "30 May 2023" },
 };
 
+let _colsReady: Promise<void> | null = null;
+
 // Ensure table exists
 async function ensureTable() {
-  await prisma.$executeRawUnsafe(`
-    CREATE TABLE IF NOT EXISTS csi_llp_compliance (
-      id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
-      "userId" TEXT NOT NULL,
-      "companyId" TEXT,
-      cin TEXT,
-      "financialYear" TEXT NOT NULL,
-      "docStatus" TEXT NOT NULL DEFAULT 'awaited',
-      "docStatusRemarks" TEXT,
-      "workStatus" TEXT NOT NULL DEFAULT 'pending',
-      "workStatusRemarks" TEXT,
-      "form8Srn" TEXT,
-      "form11Srn" TEXT,
-      "itrStatus" TEXT NOT NULL DEFAULT 'pending',
-      "itrAckNo" TEXT,
-      "udinStatutory" TEXT,
-      remarks TEXT,
-      "createdAt" TIMESTAMPTZ DEFAULT NOW(),
-      "updatedAt" TIMESTAMPTZ DEFAULT NOW()
-    )
-  `);
-  await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS idx_csi_llp_userId ON csi_llp_compliance("userId")`);
-  await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS idx_csi_llp_fy ON csi_llp_compliance("financialYear")`);
+  if (_colsReady) return _colsReady;
+  _colsReady = (async () => {
+    await prisma.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS csi_llp_compliance (
+        id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+        "userId" TEXT NOT NULL,
+        "companyId" TEXT,
+        cin TEXT,
+        "financialYear" TEXT NOT NULL,
+        "docStatus" TEXT NOT NULL DEFAULT 'awaited',
+        "docStatusRemarks" TEXT,
+        "workStatus" TEXT NOT NULL DEFAULT 'pending',
+        "workStatusRemarks" TEXT,
+        "form8Srn" TEXT,
+        "form11Srn" TEXT,
+        "itrStatus" TEXT NOT NULL DEFAULT 'pending',
+        "itrAckNo" TEXT,
+        "udinStatutory" TEXT,
+        remarks TEXT,
+        "createdAt" TIMESTAMPTZ DEFAULT NOW(),
+        "updatedAt" TIMESTAMPTZ DEFAULT NOW()
+      )
+    `);
+    await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS idx_csi_llp_userId ON csi_llp_compliance("userId")`);
+    await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS idx_csi_llp_fy ON csi_llp_compliance("financialYear")`);
+  })();
+  return _colsReady;
 }
 
 // GET — fetch all LLP compliance rows for the given FY

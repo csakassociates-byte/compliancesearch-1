@@ -2,22 +2,28 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { sendEnquiryAdminNotification, sendEnquiryAutoReply } from "@/lib/resend";
 
+let _colsReady: Promise<void> | null = null;
+
 async function ensureTable() {
-  await prisma.$executeRawUnsafe(`
-    CREATE TABLE IF NOT EXISTS csi_enquiries (
-      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-      name TEXT NOT NULL,
-      email TEXT NOT NULL,
-      mobile TEXT NOT NULL,
-      company_name TEXT,
-      query_type TEXT NOT NULL DEFAULT 'general',
-      message TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'new',
-      source TEXT DEFAULT 'website',
-      created_at TIMESTAMPTZ DEFAULT NOW(),
-      updated_at TIMESTAMPTZ DEFAULT NOW()
-    )
-  `);
+  if (_colsReady) return _colsReady;
+  _colsReady = (async () => {
+    await prisma.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS csi_enquiries (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        name TEXT NOT NULL,
+        email TEXT NOT NULL,
+        mobile TEXT NOT NULL,
+        company_name TEXT,
+        query_type TEXT NOT NULL DEFAULT 'general',
+        message TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'new',
+        source TEXT DEFAULT 'website',
+        created_at TIMESTAMPTZ DEFAULT NOW(),
+        updated_at TIMESTAMPTZ DEFAULT NOW()
+      )
+    `);
+  })();
+  return _colsReady;
 }
 
 export async function POST(req: NextRequest) {
