@@ -37,23 +37,37 @@ function esc(s: string): string {
 // ── Board's Report text builders ───────────────────────────────────────────────
 
 function buildStateOfAffairs(data: AnnualFilingData): string {
-  if (data.stateOfAffairs) return data.stateOfAffairs;
+  // Always recompute from live financials — saved stateOfAffairs may reflect old figures
   const fy = data.financialYear;
   const fyEnd = fyEndYear(fy);
   const fin_ = data.financials || {};
   const rev  = num(fin_.revenueFromOperations);
+  const oi   = num(fin_.otherIncome);
+  const totalIncome = num(fin_.totalIncome) || (rev + oi);
   const pbt  = num(fin_.profitBeforeTax);
   const pat  = num(fin_.profitAfterTax);
   const prevPbt = num(fin_.prevProfitBeforeTax);
-  const revStr  = rev === 0 ? "NIL" : `₹${fmtIndian(Math.abs(rev))}`;
+
+  // Format in Crores/Lakhs for readability
+  function fmtAmt(n: number): string {
+    const abs = Math.abs(n);
+    if (abs >= 10000000) return `Rs.${(abs / 10000000).toFixed(2)} Crores`;
+    if (abs >= 100000)   return `Rs.${(abs / 100000).toFixed(2)} Lakhs`;
+    return `Rs.${fmtIndian(abs)}`;
+  }
+
+  const totalIncomeStr = totalIncome === 0 ? "NIL" : fmtAmt(totalIncome);
   const pbtLbl  = pbt < 0 ? "Net Loss before Tax" : "Net Profit before Tax";
   const patLbl  = pat < 0 ? "Net Loss after Tax"  : "Net Profit after Tax";
   const trend   = Math.abs(pbt) < Math.abs(prevPbt) ? "reflecting a slight improvement" : "reflecting a change";
+  const bizNature = data.businessNature || "its business operations";
+
   return (
-    `During the financial year ${fy}, the Company recorded a turnover of ${revStr}, similar to the previous year. ` +
-    `The ${pbtLbl} stood at ₹${fmtIndian(Math.abs(pbt))} as against ₹${fmtIndian(Math.abs(prevPbt))} reported in the previous year, ${trend}. ` +
-    `After tax adjustments, the ${patLbl} amounted to ₹${fmtIndian(Math.abs(pat))}. ` +
-    `The Company remains focused on strengthening its business model and enhancing future profitability.`
+    `Your Company is engaged in ${bizNature}. During the Financial Year ${fy}, the Company continued its operations in a focused and diligent manner. ` +
+    `The total income of the Company for FY ${fy} stood at ${totalIncomeStr}. ` +
+    `The Company earned a ${patLbl} of ${fmtAmt(pat)} for the year ended 31st March, ${fyEnd}, as compared to the previous financial year. ` +
+    `The Board of Directors remains committed to the long-term growth and sustainability of the Company. ` +
+    `There has been no material change in the nature of the business of the Company during the year under review.`
   );
 }
 
