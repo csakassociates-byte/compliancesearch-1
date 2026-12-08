@@ -799,6 +799,7 @@ function AnnualFilingTool() {
   const [resetting, setResetting]   = useState(false);
   const [isLocked, setIsLocked]     = useState(false);
   const [dataChangedAfterGenerate, setDataChangedAfterGenerate] = useState(false);
+  const mcaGuideTabRef = useRef<Window | null>(null);
   const [showGuide, setShowGuide]         = useState(false);
   const [tourStep, setTourStep]           = useState<number>(0); // 0 = not running
   const [tourRect, setTourRect]           = useState<DOMRect | null>(null);
@@ -6145,7 +6146,14 @@ function AnnualFilingTool() {
                 onClick={() => {
                   const html = generateMcaV3GuideHtml(data);
                   const blob = new Blob([html], { type: "text/html" });
-                  window.open(URL.createObjectURL(blob), "_blank");
+                  const url = URL.createObjectURL(blob);
+                  // If guide tab is still open, navigate it to the new URL; else open fresh
+                  if (mcaGuideTabRef.current && !mcaGuideTabRef.current.closed) {
+                    mcaGuideTabRef.current.location.href = url;
+                    mcaGuideTabRef.current.focus();
+                  } else {
+                    mcaGuideTabRef.current = window.open(url, "_blank");
+                  }
                 }}
                 className="flex-1 py-2 border border-blue-300 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold rounded-lg transition-colors flex items-center justify-center gap-1"
               >
