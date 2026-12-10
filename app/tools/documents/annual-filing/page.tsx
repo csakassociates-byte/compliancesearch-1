@@ -6144,7 +6144,7 @@ function AnnualFilingTool() {
             <div className="mt-3 flex gap-2">
               <button
                 onClick={() => {
-                  const html = generateMcaV3GuideHtml(data);
+                  const html = generateMcaV3GuideHtml(data, auditOpts);
                   const blob = new Blob([html], { type: "text/html" });
                   const url = URL.createObjectURL(blob);
                   // If guide tab is still open, navigate it to the new URL; else open fresh

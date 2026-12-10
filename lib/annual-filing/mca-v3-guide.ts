@@ -9,6 +9,7 @@
  */
 
 import type { AnnualFilingData } from "./types";
+import type { AuditReportOptions } from "./generators/2025-26/audit-report";
 import { fyEndYear, fmtIndian, parseIndian } from "./utils";
 
 // ── Small helpers ──────────────────────────────────────────────────────────────
@@ -223,7 +224,16 @@ function buildRule11(data: AnnualFilingData): string {
   );
 }
 
-function buildRule11g(): string {
+function buildRule11g(opts?: AuditReportOptions): string {
+  if (opts?.auditTrailCompliant) {
+    const sw = opts.auditTrailSoftware?.trim() || "accounting";
+    return (
+      `Pursuant to Rule 11(g) of the Companies (Audit and Auditors) Rules, 2014, we report that, based on our examination, which included test checks ` +
+      `and information provided, the Company utilized ${sw} software for maintaining its books of account. The software has an audit trail (edit log) ` +
+      `feature to record all relevant transactions throughout the year as required by the Proviso to Rule 3(1) of the Companies (Accounts) Rules, 2014. ` +
+      `Based on our examination, the audit trail feature was enabled and operated throughout the year for all the relevant transactions recorded in the software.`
+    );
+  }
   return (
     `Pursuant to Rule 11(g) of the Companies (Audit and Auditors) Rules, 2014, we report that, based on our examination, which included test checks ` +
     `and information provided, the Company utilized accounting software for maintaining its books of account. However, the software lacked an audit ` +
@@ -321,7 +331,7 @@ function fieldNum(num: string, title: string, value: number | string): string {
 
 // ── Main export ────────────────────────────────────────────────────────────────
 
-export function generateMcaV3GuideHtml(data: AnnualFilingData): string {
+export function generateMcaV3GuideHtml(data: AnnualFilingData, auditOpts?: AuditReportOptions): string {
   const fy      = data.financialYear;
   const fyEnd   = fyEndYear(fy);
   const endDate = `31st March, ${fyEnd}`;
@@ -656,7 +666,7 @@ ${subHdr("Other Details — Section 5")}
 
 ${fieldText("5(a)", "*Other matters as per Rule 11 of Companies (Audit & Auditors) Rules, 2014", buildRule11(data))}
 
-${fieldText("5(b)", "Other matters — Rule 11(g): Audit Trail in Accounting Software", buildRule11g())}
+${fieldText("5(b)", "Other matters — Rule 11(g): Audit Trail in Accounting Software", buildRule11g(auditOpts))}
 
 ${subHdr("Other Legal & Regulatory Requirements — Section 6")}
 
